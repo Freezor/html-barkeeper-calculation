@@ -88,6 +88,23 @@ h3 {
   min-width: 0;
 }
 
+.language-switch {
+  display: inline-flex;
+  min-height: 42px;
+  align-items: center;
+  gap: 8px;
+  color: #d8e8e1;
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+.language-switch select {
+  min-height: 42px;
+  border-color: rgba(255, 255, 255, 0.28);
+  background: #22332b;
+  color: #fffdf8;
+}
+
 .saved-controls select {
   flex: 1 1 180px;
 }

@@ -1,6 +1,6 @@
 # Barkeeper Event-Kalkulation
 
-Eine produktionsnahe Vanilla-JavaScript-Webanwendung zur Kalkulation von Barkeeper-Events mit Rezeptkosten, Personal, Equipment, Nebenkosten, Pufferberechnung, lokaler Speicherung sowie Excel- und PDF-Export.
+Eine produktionsnahe Vanilla-JavaScript-Webanwendung zur Kalkulation von Barkeeper-Events mit Rezeptkosten, Personal, Equipment, Nebenkosten, Pufferberechnung, Internationalisierung, lokaler Speicherung sowie Excel- und PDF-Export.
 
 ## Funktionen
 
@@ -15,6 +15,7 @@ Eine produktionsnahe Vanilla-JavaScript-Webanwendung zur Kalkulation von Barkeep
 - Preiskalkulation pro Cocktail: kostendeckender Mindestpreis, Angebotspreis mit Gewinnaufschlag und erwarteter Gewinn
 - Probabilistische Eisplanung pro Rezept mit Eissorte (`Cubes`, `Crushed`, `Beides`) und Sicherheitsmenge
 - Eingabevalidierung mit klaren Fehlermeldungen
+- Internationalisierung mit deutscher und englischer Oberfläche inklusive Validierung, Excel-Export und PDF-Zusammenfassung
 - Speichern und Laden mehrerer Kalkulationen im Browser über `localStorage`
 - Excel-Export über SheetJS mit getrennten Arbeitsblättern für Übersicht, Eventdaten, Personal, Rezepte, Equipment und Nebenkosten
 - PDF-Export als gestaltete Kalkulationszusammenfassung mit Budget, Preiskalkulation, Cocktailmix, Personal, Equipment, Nebenkosten, Einkaufsliste und Eisplanung
@@ -34,6 +35,19 @@ http://localhost:8000
 ```
 
 Alternativ kann `index.html` direkt geöffnet werden. SheetJS ist lokal unter `vendor/xlsx.full.min.js` eingebunden, damit der Excel-Export nicht von einem CDN-Abruf zur Laufzeit abhängt.
+
+## Internationalisierung
+
+Die App unterstützt Deutsch und Englisch. Die Sprache kann oben rechts im Header umgestellt werden und wird im Browser gespeichert.
+
+Die Übersetzungen decken ab:
+
+- statische Oberfläche, Formularlabels, Platzhalter und ARIA-Labels
+- dynamisch erzeugte Rezept-, Zutaten-, Personal-, Equipment- und Nebenkostenzeilen
+- Validierungs- und Statusmeldungen
+- Zahlen-, Währungs- und Datumsformatierung je Sprache
+- Excel-Arbeitsblätter, Spaltenüberschriften und Zusammenfassungszeilen
+- PDF-Zusammenfassung inklusive Tabellen, Kennzahlen und Metadaten
 
 ## Kalkulationslogik
 
@@ -123,6 +137,6 @@ Zusätzlich wird der aktuelle Entwurf automatisch lokal gespeichert, damit Einga
 
 - `index.html`: Struktur und Einbindung von CSS, JavaScript und SheetJS
 - `styles.css`: responsives Layout und UI-Styling
-- `app.js`: State-Management, Berechnung, Validierung, Speicherung sowie Excel- und PDF-Export
+- `app.js`: State-Management, Internationalisierung, Berechnung, Validierung, Speicherung sowie Excel- und PDF-Export
 - `vendor/xlsx.full.min.js`: SheetJS Community Edition für den Excel-Export
 - `.gitignore`: typische Ignorierregeln für HTML/JavaScript-Projekte
