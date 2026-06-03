@@ -1,0 +1,306 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Barkeeper Event-Kalkulation</title>
+    <link rel="stylesheet" href="styles.css" />
+    <script defer src="vendor/xlsx.full.min.js"></script>
+    <script defer src="app.js"></script>
+  </head>
+  <body>
+    <header class="app-header">
+      <div>
+        <p class="eyebrow">Event-Angebot und interne Kalkulation</p>
+        <h1>Barkeeper Event-Kalkulation</h1>
+      </div>
+      <div class="header-actions">
+        <button class="button button-secondary" type="button" id="newCalculationButton">Neu</button>
+        <button class="button button-secondary" type="button" id="saveButton">Speichern</button>
+        <button class="button button-primary" type="button" id="exportButton">Excel exportieren</button>
+      </div>
+    </header>
+
+    <main class="app-shell">
+      <aside class="summary-panel" aria-label="Kostenübersicht">
+        <section class="panel">
+          <h2>Gesamtbudget</h2>
+          <p class="total-value" id="grandTotal">0,00 €</p>
+          <dl class="summary-list">
+            <div>
+              <dt>Wareneinsatz</dt>
+              <dd id="goodsTotal">0,00 €</dd>
+            </div>
+            <div>
+              <dt>Eisbedarf Cubes</dt>
+              <dd id="cubesIceTotal">0 kg</dd>
+            </div>
+            <div>
+              <dt>Eisbedarf Crushed</dt>
+              <dd id="crushedIceTotal">0 kg</dd>
+            </div>
+            <div>
+              <dt>Eiskosten</dt>
+              <dd id="iceCostTotal">0,00 €</dd>
+            </div>
+            <div>
+              <dt>Personal</dt>
+              <dd id="staffTotal">0,00 €</dd>
+            </div>
+            <div>
+              <dt>Equipment/Miete</dt>
+              <dd id="equipmentTotal">0,00 €</dd>
+            </div>
+            <div>
+              <dt>Nebenkosten</dt>
+              <dd id="sideCostTotal">0,00 €</dd>
+            </div>
+            <div>
+              <dt>Puffer</dt>
+              <dd id="bufferTotal">0,00 €</dd>
+            </div>
+            <div>
+              <dt>Kostendeckend pro Cocktail</dt>
+              <dd id="breakEvenPrice">0,00 €</dd>
+            </div>
+            <div>
+              <dt>Angebotspreis mit Gewinn</dt>
+              <dd id="profitablePrice">0,00 €</dd>
+            </div>
+            <div>
+              <dt>Erwarteter Gewinn</dt>
+              <dd id="expectedProfit">0,00 €</dd>
+            </div>
+          </dl>
+        </section>
+
+        <section class="panel">
+          <h2>Gespeicherte Kalkulationen</h2>
+          <div class="saved-controls">
+            <select id="savedCalculations" aria-label="Gespeicherte Kalkulation auswählen"></select>
+            <button class="button button-secondary" type="button" id="loadButton">Laden</button>
+          </div>
+          <button class="button button-danger" type="button" id="deleteButton">Ausgewählte löschen</button>
+          <p class="status" id="storageStatus" role="status" aria-live="polite"></p>
+        </section>
+      </aside>
+
+      <form class="calculator" id="calculatorForm" novalidate>
+        <section class="section" aria-labelledby="eventHeading">
+          <div class="section-heading">
+            <div>
+              <h2 id="eventHeading">Eventdaten</h2>
+              <p>Grundwerte für Mengenplanung, Personalzeit und Exportbezeichnung.</p>
+            </div>
+          </div>
+          <div class="grid grid-4">
+            <label class="field">
+              <span>Kalkulationsname</span>
+              <input data-field="name" type="text" placeholder="Sommerfest 2026" />
+            </label>
+            <label class="field">
+              <span>Gästezahl</span>
+              <input data-field="guests" type="number" min="1" step="1" inputmode="numeric" />
+            </label>
+            <label class="field">
+              <span>Eventdauer (Stunden)</span>
+              <input data-field="duration" type="number" min="0.5" step="0.5" inputmode="decimal" />
+            </label>
+            <label class="field">
+              <span>Cocktails pro Gast</span>
+              <input data-field="cocktailsPerGuest" type="number" min="0" step="0.25" inputmode="decimal" />
+            </label>
+          </div>
+          <div class="grid grid-3">
+            <label class="field">
+              <span>Puffer Bruch/Schwund (%)</span>
+              <input data-field="bufferPercent" type="number" min="0" step="0.5" inputmode="decimal" />
+            </label>
+            <label class="field">
+              <span>Gewinnaufschlag (%)</span>
+              <input data-field="profitMarkupPercent" type="number" min="0" step="0.5" inputmode="decimal" />
+            </label>
+            <label class="field">
+              <span>Steuer/Notiz</span>
+              <input data-field="note" type="text" placeholder="z. B. Netto-Angebot" />
+            </label>
+          </div>
+          <div class="grid grid-3">
+            <div class="metric">
+              <span>Geplante Cocktails gesamt</span>
+              <strong id="plannedDrinks">0</strong>
+            </div>
+            <div class="metric">
+              <span>Kostendeckender Preis pro Cocktail</span>
+              <strong id="breakEvenMetric">0,00 €</strong>
+            </div>
+            <div class="metric">
+              <span>Preis pro Cocktail mit Gewinn</span>
+              <strong id="profitableMetric">0,00 €</strong>
+            </div>
+          </div>
+          <div class="grid grid-3">
+            <label class="field">
+              <span>Eis-Sicherheitsniveau</span>
+              <select data-field="iceSafetyLevel">
+                <option value="50">50 % Erwartungswert</option>
+                <option value="80">80 % Sicherheitsmenge</option>
+                <option value="90">90 % Sicherheitsmenge</option>
+                <option value="95">95 % Sicherheitsmenge</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>Preis Cubes Eis (€/kg)</span>
+              <input data-field="cubesPricePerKg" type="number" min="0" step="0.01" inputmode="decimal" />
+            </label>
+            <label class="field">
+              <span>Preis Crushed Ice (€/kg)</span>
+              <input data-field="crushedPricePerKg" type="number" min="0" step="0.01" inputmode="decimal" />
+            </label>
+          </div>
+          <div class="error-list" id="validationErrors" aria-live="polite"></div>
+        </section>
+
+        <section class="section" aria-labelledby="staffHeading">
+          <div class="section-heading">
+            <div>
+              <h2 id="staffHeading">Personal</h2>
+              <p>Barkeeper-Honorar und zusätzliche Rollen mit Stundensätzen.</p>
+            </div>
+          </div>
+          <div class="grid grid-4">
+            <label class="field">
+              <span>Barkeeper-Honorar</span>
+              <select data-field="bartenderFeeMode">
+                <option value="hourly">Pro Stunde</option>
+                <option value="flat">Pauschale</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>Stundensatz Barkeeper (€)</span>
+              <input data-field="bartenderHourlyRate" type="number" min="0" step="0.01" inputmode="decimal" />
+            </label>
+            <label class="field">
+              <span>Pauschale Barkeeper (€)</span>
+              <input data-field="bartenderFlatFee" type="number" min="0" step="0.01" inputmode="decimal" />
+            </label>
+            <div class="metric">
+              <span>Barkeeper-Kosten</span>
+              <strong id="bartenderCost">0,00 €</strong>
+            </div>
+          </div>
+          <div class="table-shell">
+            <table>
+              <thead>
+                <tr>
+                  <th>Rolle</th>
+                  <th>Anzahl</th>
+                  <th>Stunden</th>
+                  <th>Stundensatz (€)</th>
+                  <th>Summe</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody id="staffRows"></tbody>
+            </table>
+          </div>
+          <button class="button button-secondary" type="button" data-add="staff">Personal hinzufügen</button>
+        </section>
+
+        <section class="section" aria-labelledby="recipesHeading">
+          <div class="section-heading">
+            <div>
+              <h2 id="recipesHeading">Getränke und Zutaten</h2>
+              <p>Rezepte, Zutatenmengen pro Drink und Einkaufspreise pro Gebinde.</p>
+            </div>
+            <button class="button button-secondary" type="button" data-add="recipe">Rezept hinzufügen</button>
+          </div>
+          <div id="recipeCards" class="recipe-list"></div>
+        </section>
+
+        <section class="section" aria-labelledby="equipmentHeading">
+          <div class="section-heading">
+            <div>
+              <h2 id="equipmentHeading">Equipment und Miete</h2>
+              <p>Gläser, Barequipment, mobile Bar, Kühlung und Beleuchtung.</p>
+            </div>
+          </div>
+          <h3>Gläser</h3>
+          <div class="table-shell">
+            <table>
+              <thead>
+                <tr>
+                  <th>Glastyp</th>
+                  <th>Anzahl</th>
+                  <th>Mietpreis/Stück (€)</th>
+                  <th>Summe</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody id="glassRows"></tbody>
+            </table>
+          </div>
+          <button class="button button-secondary" type="button" data-add="glass">Glastyp hinzufügen</button>
+
+          <h3>Barequipment</h3>
+          <div class="table-shell">
+            <table>
+              <thead>
+                <tr>
+                  <th>Artikel</th>
+                  <th>Anzahl</th>
+                  <th>Mietpreis/Stück (€)</th>
+                  <th>Summe</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody id="equipmentRows"></tbody>
+            </table>
+          </div>
+          <button class="button button-secondary" type="button" data-add="equipment">Equipment hinzufügen</button>
+
+          <div class="grid grid-3 optional-costs">
+            <label class="toggle-cost">
+              <input data-field="mobileBarEnabled" type="checkbox" />
+              <span>Mobile Bar/Theke</span>
+              <input data-field="mobileBarCost" type="number" min="0" step="0.01" inputmode="decimal" aria-label="Kosten mobile Bar" />
+            </label>
+            <label class="toggle-cost">
+              <input data-field="coolingEnabled" type="checkbox" />
+              <span>Kühlung</span>
+              <input data-field="coolingCost" type="number" min="0" step="0.01" inputmode="decimal" aria-label="Kosten Kühlung" />
+            </label>
+            <label class="toggle-cost">
+              <input data-field="lightingEnabled" type="checkbox" />
+              <span>Beleuchtung</span>
+              <input data-field="lightingCost" type="number" min="0" step="0.01" inputmode="decimal" aria-label="Kosten Beleuchtung" />
+            </label>
+          </div>
+        </section>
+
+        <section class="section" aria-labelledby="sideCostsHeading">
+          <div class="section-heading">
+            <div>
+              <h2 id="sideCostsHeading">Neben- und Logistikkosten</h2>
+              <p>Aufbau, Transport, Wartezeiten, Verbrauchsmaterialien und Dekoration.</p>
+            </div>
+          </div>
+          <div class="table-shell">
+            <table>
+              <thead>
+                <tr>
+                  <th>Kostenart</th>
+                  <th>Beschreibung</th>
+                  <th>Betrag (€)</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody id="sideCostRows"></tbody>
+            </table>
+          </div>
+          <button class="button button-secondary" type="button" data-add="sideCost">Nebenkosten hinzufügen</button>
+        </section>
+      </form>
+    </main>
+  </body>
+</html>
