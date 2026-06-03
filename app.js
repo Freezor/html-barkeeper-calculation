@@ -1087,6 +1087,525 @@
     }
   }
 
+  function exportPdf() {
+    const validation = validate();
+    renderValidation(validation);
+    if (validation.errors.length > 0) {
+      setStorageStatus("PDF-Export gestoppt: Bitte behebe zuerst die Validierungsfehler.");
+      return;
+    }
+
+    const totals = calculate();
+    const pdfUrl = URL.createObjectURL(
+      new Blob([buildPdfHtml(totals)], {
+        type: "text/html;charset=utf-8",
+      })
+    );
+    const printWindow = window.open(pdfUrl, "_blank");
+    if (!printWindow) {
+      URL.revokeObjectURL(pdfUrl);
+      setStorageStatus("PDF-Export konnte nicht geöffnet werden. Bitte Pop-ups für diese Seite erlauben.");
+      return;
+    }
+
+    printWindow.opener = null;
+    window.setTimeout(() => URL.revokeObjectURL(pdfUrl), 60000);
+    setStorageStatus("PDF-Zusammenfassung wurde geöffnet.");
+  }
+
+  function buildPdfHtml(totals) {
+    const exportDate = new Date().toLocaleString("de-DE");
+    const title = state.event.name || "Barkeeper-Kalkulation";
+    const costRows = [
+      ["Wareneinsatz", totals.goodsTotal, "Zutaten und Eis"],
+      ["Personal", totals.staffTotal, "Barkeeper und Zusatzpersonal"],
+      ["Equipment/Miete", totals.equipmentTotal, "Gläser, Barequipment und Optionen"],
+      ["Nebenkosten", totals.sideCostTotal, "Logistik und sonstige Kosten"],
+      [`Puffer ${formatPercent(num(state.event.bufferPercent))}`, totals.bufferTotal, "Bruch, Schwund und Reserve"],
+    ];
+    const shoppingRows = buildShoppingListRows(totals)
+      .filter((row) => row[0] === "Zutat" || row[0] === "Eis")
+      .slice(0, 12);
+    const sideCostRows = state.sideCosts.filter((row) => (totals.sideCostRows.get(row.id) || 0) > 0);
+    const optionalEquipmentRows = [
+      ["Mobile Bar/Theke", state.optionalEquipment.mobileBarEnabled, state.optionalEquipment.mobileBarCost],
+      ["Kühlung", state.optionalEquipment.coolingEnabled, state.optionalEquipment.coolingCost],
+      ["Beleuchtung", state.optionalEquipment.lightingEnabled, state.optionalEquipment.lightingCost],
+    ].filter((row) => row[1]);
+
+    return `<!doctype html>
+      <html lang="de">
+        <head>
+          <meta charset="utf-8">
+          <meta name="viewport" content="width=device-width, initial-scale=1">
+          <title>${escapeHtml(sanitizeFileName(title) || "barkeeper-kalkulation")}-summary</title>
+          <style>
+            :root {
+              color-scheme: light;
+              --ink: #18231e;
+              --muted: #637168;
+              --line: #dbe5df;
+              --paper: #fffdf8;
+              --panel: #ffffff;
+              --soft: #f2f7f3;
+              --primary: #0f6b58;
+              --accent: #c47735;
+            }
+
+            * {
+              box-sizing: border-box;
+            }
+
+            body {
+              margin: 0;
+              background: #e9eee9;
+              color: var(--ink);
+              font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+              line-height: 1.45;
+            }
+
+            .pdf-page {
+              width: min(100%, 210mm);
+              min-height: 297mm;
+              margin: 0 auto;
+              background:
+                linear-gradient(135deg, rgba(15, 107, 88, 0.1), rgba(196, 119, 53, 0.08) 34%, transparent 34%),
+                var(--paper);
+              padding: 18mm;
+            }
+
+            .hero {
+              display: grid;
+              grid-template-columns: minmax(0, 1.4fr) minmax(54mm, 0.8fr);
+              gap: 10mm;
+              align-items: end;
+              border-bottom: 2px solid var(--primary);
+              padding-bottom: 10mm;
+            }
+
+            .eyebrow {
+              margin: 0 0 3mm;
+              color: var(--primary);
+              font-size: 9pt;
+              font-weight: 800;
+              letter-spacing: 0;
+              text-transform: uppercase;
+            }
+
+            h1,
+            h2,
+            h3,
+            p {
+              margin-top: 0;
+            }
+
+            h1 {
+              margin-bottom: 5mm;
+              font-size: 26pt;
+              line-height: 1.05;
+            }
+
+            h2 {
+              margin-bottom: 4mm;
+              font-size: 14pt;
+            }
+
+            h3 {
+              margin-bottom: 2mm;
+              font-size: 10pt;
+            }
+
+            .meta {
+              display: grid;
+              gap: 1.5mm;
+              margin: 0;
+              color: var(--muted);
+              font-size: 9.5pt;
+            }
+
+            .hero-total {
+              border: 1px solid var(--line);
+              border-radius: 8px;
+              background: rgba(255, 255, 255, 0.86);
+              padding: 6mm;
+            }
+
+            .hero-total span {
+              display: block;
+              color: var(--muted);
+              font-size: 9pt;
+              font-weight: 800;
+            }
+
+            .hero-total strong {
+              display: block;
+              margin-top: 2mm;
+              color: var(--primary);
+              font-size: 25pt;
+              line-height: 1;
+            }
+
+            .section {
+              margin-top: 9mm;
+              break-inside: avoid;
+            }
+
+            .cards {
+              display: grid;
+              grid-template-columns: repeat(4, minmax(0, 1fr));
+              gap: 4mm;
+            }
+
+            .card,
+            .panel {
+              border: 1px solid var(--line);
+              border-radius: 8px;
+              background: rgba(255, 255, 255, 0.9);
+            }
+
+            .card {
+              padding: 4mm;
+            }
+
+            .card span,
+            .label {
+              display: block;
+              color: var(--muted);
+              font-size: 8.5pt;
+              font-weight: 800;
+            }
+
+            .card strong {
+              display: block;
+              margin-top: 1mm;
+              font-size: 14pt;
+            }
+
+            .panel {
+              padding: 5mm;
+            }
+
+            .split {
+              display: grid;
+              grid-template-columns: 1fr 1fr;
+              gap: 5mm;
+            }
+
+            table {
+              width: 100%;
+              border-collapse: collapse;
+              font-size: 8.8pt;
+            }
+
+            th,
+            td {
+              border-bottom: 1px solid var(--line);
+              padding: 2.4mm 2mm;
+              text-align: left;
+              vertical-align: top;
+            }
+
+            th {
+              background: var(--soft);
+              color: var(--muted);
+              font-size: 7.8pt;
+              text-transform: uppercase;
+            }
+
+            tr:last-child td {
+              border-bottom: 0;
+            }
+
+            .number {
+              text-align: right;
+              white-space: nowrap;
+            }
+
+            .cost-row {
+              display: grid;
+              grid-template-columns: 31mm minmax(0, 1fr) 24mm;
+              gap: 3mm;
+              align-items: center;
+              padding: 2.6mm 0;
+              border-bottom: 1px solid var(--line);
+              font-size: 9pt;
+            }
+
+            .cost-row:last-child {
+              border-bottom: 0;
+            }
+
+            .bar {
+              height: 4mm;
+              overflow: hidden;
+              border-radius: 999px;
+              background: #e8eee9;
+            }
+
+            .bar span {
+              display: block;
+              height: 100%;
+              border-radius: inherit;
+              background: linear-gradient(90deg, var(--primary), var(--accent));
+            }
+
+            .note {
+              margin-bottom: 0;
+              color: var(--muted);
+              font-size: 8.8pt;
+            }
+
+            .footer {
+              margin-top: 10mm;
+              border-top: 1px solid var(--line);
+              padding-top: 4mm;
+              color: var(--muted);
+              font-size: 8pt;
+            }
+
+            @page {
+              size: A4;
+              margin: 0;
+            }
+
+            @media print {
+              body {
+                background: var(--paper);
+              }
+
+              .pdf-page {
+                width: auto;
+                min-height: auto;
+                margin: 0;
+              }
+            }
+          </style>
+        </head>
+        <body>
+          <main class="pdf-page">
+            <header class="hero">
+              <div>
+                <p class="eyebrow">Barkeeper Event-Kalkulation</p>
+                <h1>${escapeHtml(title)}</h1>
+                <div class="meta">
+                  <span>${numberFormat.format(num(state.event.guests))} Gäste · ${numberFormat.format(num(state.event.duration))} Stunden · ${numberFormat.format(totals.plannedDrinks)} geplante Cocktails</span>
+                  <span>Exportiert am ${escapeHtml(exportDate)} · ${escapeHtml(state.event.note || "Netto-Kalkulation")}</span>
+                </div>
+              </div>
+              <div class="hero-total">
+                <span>Gesamtbudget</span>
+                <strong>${formatMoney(totals.grandTotal)}</strong>
+              </div>
+            </header>
+
+            <section class="section cards">
+              ${renderPdfMetric("Kostendeckend/Cocktail", formatMoney(totals.breakEvenPrice))}
+              ${renderPdfMetric("Angebot/Cocktail", formatMoney(totals.profitablePrice))}
+              ${renderPdfMetric("Erwarteter Gewinn", formatMoney(totals.expectedProfit))}
+              ${renderPdfMetric("Eis gesamt", formatKg(totals.ice.totalRecommendedKg))}
+            </section>
+
+            <section class="section split">
+              <div class="panel">
+                <h2>Kostenstruktur</h2>
+                ${costRows.map((row) => renderPdfCostRow(row[0], row[1], row[2], totals.grandTotal)).join("")}
+              </div>
+              <div class="panel">
+                <h2>Eventdaten</h2>
+                <table>
+                  <tbody>
+                    ${renderPdfKeyValue("Cocktails pro Gast", numberFormat.format(num(state.event.cocktailsPerGuest)))}
+                    ${renderPdfKeyValue("Puffer Bruch/Schwund", formatPercent(num(state.event.bufferPercent)))}
+                    ${renderPdfKeyValue("Gewinnaufschlag", formatPercent(num(state.event.profitMarkupPercent)))}
+                    ${renderPdfKeyValue("Eis-Sicherheitsniveau", formatPercent(totals.ice.safetyLevel))}
+                    ${renderPdfKeyValue("Cubes Eis", `${formatKg(totals.ice.cubesRecommendedKg)} · ${formatMoney(totals.ice.cubesCost)}`)}
+                    ${renderPdfKeyValue("Crushed Ice", `${formatKg(totals.ice.crushedRecommendedKg)} · ${formatMoney(totals.ice.crushedCost)}`)}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+
+            <section class="section">
+              <h2>Cocktailmix</h2>
+              <table>
+                <thead>
+                  <tr>
+                    <th>Cocktail</th>
+                    <th class="number">Anteil</th>
+                    <th class="number">Drinks</th>
+                    <th>Glas</th>
+                    <th>Eis</th>
+                    <th class="number">Kosten/Drink</th>
+                    <th class="number">Summe</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${state.recipes.map((recipe) => renderPdfRecipeRow(recipe, totals)).join("")}
+                </tbody>
+              </table>
+            </section>
+
+            <section class="section split">
+              <div class="panel">
+                <h2>Personal</h2>
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Position</th>
+                      <th class="number">Umfang</th>
+                      <th class="number">Summe</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    ${renderPdfStaffRows(totals)}
+                  </tbody>
+                </table>
+              </div>
+              <div class="panel">
+                <h2>Equipment und Nebenkosten</h2>
+                <table>
+                  <tbody>
+                    ${renderPdfKeyValue("Equipment/Miete gesamt", formatMoney(totals.equipmentTotal))}
+                    ${optionalEquipmentRows
+                      .map((row) => renderPdfKeyValue(row[0], formatMoney(num(row[2]))))
+                      .join("")}
+                    ${renderPdfKeyValue("Nebenkosten gesamt", formatMoney(totals.sideCostTotal))}
+                    ${sideCostRows
+                      .slice(0, 4)
+                      .map((row) => renderPdfKeyValue(row.type || "Nebenkosten", formatMoney(totals.sideCostRows.get(row.id) || 0)))
+                      .join("")}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+
+            <section class="section">
+              <h2>Einkauf und Eis</h2>
+              <table>
+                <thead>
+                  <tr>
+                    <th>Kategorie</th>
+                    <th>Artikel</th>
+                    <th class="number">Benötigt</th>
+                    <th class="number">Gebinde</th>
+                    <th class="number">Verbrauch</th>
+                    <th class="number">Einkauf</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${shoppingRows.map(renderPdfShoppingRow).join("")}
+                </tbody>
+              </table>
+            </section>
+
+            <footer class="footer">
+              Zusammenfassung auf Basis der aktuellen Browser-Kalkulation. Alle Beträge in Euro.
+            </footer>
+          </main>
+          <script>
+            window.addEventListener("load", function () {
+              window.setTimeout(function () {
+                window.print();
+              }, 150);
+            });
+          </script>
+        </body>
+      </html>`;
+  }
+
+  function renderPdfMetric(label, value) {
+    return `
+      <div class="card">
+        <span>${escapeHtml(label)}</span>
+        <strong>${escapeHtml(value)}</strong>
+      </div>
+    `;
+  }
+
+  function renderPdfCostRow(label, amount, description, grandTotal) {
+    const percent = grandTotal > 0 ? Math.max(0, Math.min(100, (amount / grandTotal) * 100)) : 0;
+    return `
+      <div class="cost-row">
+        <div>
+          <strong>${escapeHtml(label)}</strong>
+          <span class="label">${escapeHtml(description)}</span>
+        </div>
+        <div class="bar" aria-hidden="true"><span style="width: ${percent.toFixed(2)}%"></span></div>
+        <strong class="number">${formatMoney(amount)}</strong>
+      </div>
+    `;
+  }
+
+  function renderPdfKeyValue(label, value) {
+    return `
+      <tr>
+        <td>${escapeHtml(label)}</td>
+        <td class="number"><strong>${escapeHtml(value)}</strong></td>
+      </tr>
+    `;
+  }
+
+  function renderPdfRecipeRow(recipe, totals) {
+    const recipeTotal = totals.recipeTotals.get(recipe.id);
+    const iceLabel = iceTypes.find((type) => type.value === recipe.iceType)?.label || recipe.iceType;
+    return `
+      <tr>
+        <td><strong>${escapeHtml(recipe.name || "Unbenanntes Rezept")}</strong></td>
+        <td class="number">${formatPercent(num(recipe.sharePercent))}</td>
+        <td class="number">${numberFormat.format(recipeTotal?.plannedServings || 0)}</td>
+        <td>${escapeHtml(recipe.glassType || "-")}</td>
+        <td>${escapeHtml(iceLabel)}</td>
+        <td class="number">${formatMoney(recipeTotal?.costPerDrink || 0)}</td>
+        <td class="number"><strong>${formatMoney(recipeTotal?.totalCost || 0)}</strong></td>
+      </tr>
+    `;
+  }
+
+  function renderPdfStaffRows(totals) {
+    const rows = [
+      `
+        <tr>
+          <td><strong>Barkeeper</strong></td>
+          <td class="number">${
+            state.staff.bartenderFeeMode === "flat"
+              ? "Pauschale"
+              : `${numberFormat.format(num(state.event.duration))} h`
+          }</td>
+          <td class="number"><strong>${formatMoney(totals.bartenderCost)}</strong></td>
+        </tr>
+      `,
+    ];
+    state.staff.additional.forEach((row) => {
+      rows.push(`
+        <tr>
+          <td>${escapeHtml(row.role || "Zusatzpersonal")}</td>
+          <td class="number">${numberFormat.format(num(row.quantity))} × ${numberFormat.format(num(row.hours))} h</td>
+          <td class="number"><strong>${formatMoney(totals.staffRows.get(row.id) || 0)}</strong></td>
+        </tr>
+      `);
+    });
+    return rows.join("");
+  }
+
+  function renderPdfShoppingRow(row) {
+    const needed = `${numberFormat.format(row[2])} ${row[3]}`;
+    const packageCount = `${numberFormat.format(row[6])} × ${numberFormat.format(row[4])} ${row[5]}`;
+    return `
+      <tr>
+        <td>${escapeHtml(row[0])}</td>
+        <td><strong>${escapeHtml(row[1])}</strong></td>
+        <td class="number">${escapeHtml(needed)}</td>
+        <td class="number">${escapeHtml(packageCount)}</td>
+        <td class="number">${formatMoney(row[8])}</td>
+        <td class="number"><strong>${formatMoney(row[9])}</strong></td>
+      </tr>
+    `;
+  }
+
+  function formatPercent(value) {
+    return `${numberFormat.format(Number.isFinite(value) ? value : 0)} %`;
+  }
+
   function appendSheet(workbook, name, rows) {
     const sheet = XLSX.utils.aoa_to_sheet(rows);
     const maxWidth = rows.reduce((widths, row) => {
@@ -1436,6 +1955,7 @@
 
   document.querySelector("#saveButton").addEventListener("click", saveCalculation);
   document.querySelector("#exportButton").addEventListener("click", exportWorkbook);
+  document.querySelector("#exportPdfButton").addEventListener("click", exportPdf);
   document.querySelector("#loadButton").addEventListener("click", () => {
     loadCalculation(document.querySelector("#savedCalculations").value);
   });

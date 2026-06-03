@@ -1,6 +1,6 @@
 # Barkeeper Event-Kalkulation
 
-Eine produktionsnahe Vanilla-JavaScript-Webanwendung zur Kalkulation von Barkeeper-Events mit Rezeptkosten, Personal, Equipment, Nebenkosten, Pufferberechnung, lokaler Speicherung und Excel-Export.
+Eine produktionsnahe Vanilla-JavaScript-Webanwendung zur Kalkulation von Barkeeper-Events mit Rezeptkosten, Personal, Equipment, Nebenkosten, Pufferberechnung, lokaler Speicherung sowie Excel- und PDF-Export.
 
 ## Funktionen
 
@@ -17,6 +17,7 @@ Eine produktionsnahe Vanilla-JavaScript-Webanwendung zur Kalkulation von Barkeep
 - Eingabevalidierung mit klaren Fehlermeldungen
 - Speichern und Laden mehrerer Kalkulationen im Browser über `localStorage`
 - Excel-Export über SheetJS mit getrennten Arbeitsblättern für Übersicht, Eventdaten, Personal, Rezepte, Equipment und Nebenkosten
+- PDF-Export als gestaltete Kalkulationszusammenfassung mit Budget, Preiskalkulation, Cocktailmix, Personal, Equipment, Nebenkosten, Einkaufsliste und Eisplanung
 
 ## Verwendung
 
@@ -99,6 +100,19 @@ Der Export enthält alle Eingaben und berechneten Werte:
 
 Vor dem Export prüft die App die Eingaben. Bei Validierungsfehlern wird kein Export erzeugt.
 
+## PDF-Export
+
+Mit **PDF exportieren** erstellt die App eine kompakte, druckoptimierte Zusammenfassung der aktuellen Kalkulation. Der Browser öffnet dafür den Druckdialog, über den die Zusammenfassung als PDF gespeichert werden kann.
+
+Die PDF-Zusammenfassung enthält:
+
+- Gesamtbudget, kostendeckenden Preis pro Cocktail, Angebotspreis mit Gewinn und erwarteten Gewinn
+- Eventdaten, Puffer, Gewinnaufschlag und Eis-Sicherheitsniveau
+- Kostenstruktur mit Wareneinsatz, Personal, Equipment/Miete, Nebenkosten und Puffer
+- Cocktailmix mit geplanten Drinks, Eisprofil und Rezeptkosten
+- Personal-, Equipment- und Nebenkostenübersicht
+- kompakte Einkaufsliste inklusive Eisbedarf und aufgerundeter Einkaufsmengen
+
 ## Lokale Speicherung
 
 Mit **Speichern** wird die aktuelle Kalkulation unter ihrem Kalkulationsnamen in `localStorage` abgelegt. Gespeicherte Kalkulationen können über die Auswahl in der linken Seitenleiste geladen oder gelöscht werden.
@@ -109,6 +123,6 @@ Zusätzlich wird der aktuelle Entwurf automatisch lokal gespeichert, damit Einga
 
 - `index.html`: Struktur und Einbindung von CSS, JavaScript und SheetJS
 - `styles.css`: responsives Layout und UI-Styling
-- `app.js`: State-Management, Berechnung, Validierung, Speicherung und Excel-Export
+- `app.js`: State-Management, Berechnung, Validierung, Speicherung sowie Excel- und PDF-Export
 - `vendor/xlsx.full.min.js`: SheetJS Community Edition für den Excel-Export
 - `.gitignore`: typische Ignorierregeln für HTML/JavaScript-Projekte
