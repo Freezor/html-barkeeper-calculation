@@ -1,142 +1,135 @@
-# Barkeeper Event-Kalkulation
+# Barkeeper Event Calculator
 
-Eine produktionsnahe Vanilla-JavaScript-Webanwendung zur Kalkulation von Barkeeper-Events mit Rezeptkosten, Personal, Equipment, Nebenkosten, Pufferberechnung, Internationalisierung, lokaler Speicherung sowie Excel- und PDF-Export.
+A vanilla JavaScript web app for planning and costing bartender events — covers recipe costs, staffing, equipment, side costs, buffer calculations, and exports to Excel and PDF. No build tools required.
 
-## Funktionen
+## Features
 
-- Eventdaten: Gästezahl, Eventdauer, Cocktails pro Gast und Puffer für Bruch/Schwund
-- Personal: Barkeeper-Honorar pro Stunde oder pauschal sowie zusätzliches Personal
-- Rezepte: Cocktailanteile, Zutatenmengen pro Drink, Gebindegrößen und Einkaufspreise
-- Rezept-Slider: geplante Cocktailanzahl pro Sorte einstellen; der Prozentanteil wird automatisch berechnet
-- Automatischer Wareneinsatz pro Cocktail und für die geplante Gesamtmenge
-- Equipment: Gläser, Barequipment, mobile Bar, Kühlung und Beleuchtung
-- Neben- und Logistikkosten: Aufbau/Abbau, Transport, Wartezeiten, Verbrauchsmaterial und Dekoration
-- Live-Kostenübersicht mit Gesamtbudget
-- Preiskalkulation pro Cocktail: kostendeckender Mindestpreis, Angebotspreis mit Gewinnaufschlag und erwarteter Gewinn
-- Probabilistische Eisplanung pro Rezept mit Eissorte (`Cubes`, `Crushed`, `Beides`) und Sicherheitsmenge
-- Eingabevalidierung mit klaren Fehlermeldungen
-- Internationalisierung mit deutscher und englischer Oberfläche inklusive Validierung, Excel-Export und PDF-Zusammenfassung
-- Speichern und Laden mehrerer Kalkulationen im Browser über `localStorage`
-- Excel-Export über SheetJS mit getrennten Arbeitsblättern für Übersicht, Eventdaten, Personal, Rezepte, Equipment und Nebenkosten
-- PDF-Export als gestaltete Kalkulationszusammenfassung mit Budget, Preiskalkulation, Cocktailmix, Personal, Equipment, Nebenkosten, Einkaufsliste und Eisplanung
+- **Event setup** — guest count, event duration, cocktails per guest, breakage/spillage buffer
+- **Staffing** — bartender fees (hourly or flat rate), additional staff roles
+- **Recipes** — cocktail mix ratios, ingredient quantities per drink, packaging sizes, purchase prices
+- **Recipe sliders** — set the planned drink count per recipe; the percentage share updates automatically, and sliders are capped so they never exceed 100% of the total
+- **Automatic cost of goods** — per cocktail and for the full planned quantity
+- **Equipment** — glassware, bar tools, mobile bar, refrigeration, lighting
+- **Side & logistics costs** — setup/teardown, transport, waiting time, consumables, decoration
+- **Live cost overview** — running total budget updated as you type
+- **Per-cocktail pricing** — break-even price, offer price with profit margin, and expected profit
+- **Probabilistic ice planning** — per-recipe ice type (`Cubes`, `Crushed`, or `Both`) with configurable safety stock levels
+- **Input validation** — clear error messages before any export
+- **Internationalization (i18n)** — full German and English UI, including validation messages, Excel sheets, and PDF summaries
+- **Local storage** — save, load, and delete multiple calculations in the browser via `localStorage`; auto-saves the current draft on every change
+- **Excel export** — via SheetJS, with separate worksheets for summary, event data, staff, recipes, equipment, and side costs
+- **PDF export** — styled calculation summary opened through the browser's print dialog
 
-## Verwendung
+## Quick Start
 
-Die Anwendung ist statisch und benötigt keinen Build-Prozess.
+The app is fully static — no build step, no dependencies to install.
 
 ```bash
+# Serve with Python
 python3 -m http.server 8000
+
+# Then open http://localhost:8000 in your browser
 ```
 
-Danach im Browser öffnen:
+Or simply open `index.html` directly in your browser. SheetJS is bundled locally at `vendor/xlsx.full.min.js`, so Excel export works offline without any CDN dependency.
 
-```text
-http://localhost:8000
+## How the Calculation Works
+
+### Planned Cocktail Quantity
+
+```
+planned cocktails = guests × cocktails per guest
 ```
 
-Alternativ kann `index.html` direkt geöffnet werden. SheetJS ist lokal unter `vendor/xlsx.full.min.js` eingebunden, damit der Excel-Export nicht von einem CDN-Abruf zur Laufzeit abhängt.
+Each recipe has a percentage share of the cocktail mix. For example, with 100 guests, 3 cocktails per guest, and a 50% recipe share, the app plans 150 drinks of that recipe.
 
-## Internationalisierung
+Each recipe card also has a slider for the planned drink count. Moving the slider automatically recalculates the percentage. Sliders are mutually constrained — you can only increase a recipe up to the remaining free capacity, so the total never exceeds 100%.
 
-Die App unterstützt Deutsch und Englisch. Die Sprache kann oben rechts im Header umgestellt werden und wird im Browser gespeichert.
+### Ingredient Costs
 
-Die Übersetzungen decken ab:
+Ingredient costs are calculated from the quantity per drink, purchase price, and packaging size. The app supports compatible unit groups:
 
-- statische Oberfläche, Formularlabels, Platzhalter und ARIA-Labels
-- dynamisch erzeugte Rezept-, Zutaten-, Personal-, Equipment- und Nebenkostenzeilen
-- Validierungs- und Statusmeldungen
-- Zahlen-, Währungs- und Datumsformatierung je Sprache
-- Excel-Arbeitsblätter, Spaltenüberschriften und Zusammenfassungszeilen
-- PDF-Zusammenfassung inklusive Tabellen, Kennzahlen und Metadaten
+- **Volume:** `ml`, `cl`, `l`
+- **Mass:** `g`, `kg`
+- **Pieces:** `pcs`
 
-## Kalkulationslogik
+The per-drink unit and the packaging unit must belong to the same group. If they don't, validation flags the mismatch.
 
-Die geplante Cocktailmenge ergibt sich aus:
+### Per-Cocktail Pricing
 
-```text
-Gästezahl * Cocktails pro Gast
+```
+break-even price = total budget ÷ planned cocktails
+offer price      = break-even price × (1 + profit margin / 100)
+expected profit  = (offer price × planned cocktails) − total budget
 ```
 
-Jedes Rezept besitzt einen Anteil am Cocktailmix in Prozent. Bei 100 Gästen, 3 Cocktails pro Gast und 50 % Rezeptanteil werden für dieses Rezept 150 Drinks kalkuliert.
+### Ice Planning
 
-In jeder Rezeptkarte gibt es zusätzlich einen Slider für die geplante Drink-Anzahl dieser Sorte. Wenn der Slider bewegt wird, rechnet die App den Wert automatisch in den passenden Prozentanteil um. Die Slider sind gegenseitig begrenzt: Ein Rezept kann nur bis zur freien Restmenge erhöht werden, sodass über die Slider nie mehr als 100 % der geplanten Cocktailmenge verteilt werden.
+Ice requirements are calculated centrally from the planned cocktail quantities. Each recipe can specify an ice type: `Cubes`, `Crushed`, `Both`, or none.
 
-Zutatenkosten werden aus Menge pro Drink, Einkaufspreis und Gebindegröße berechnet. Die App unterstützt kompatible Einheiten:
+The app uses planning profiles with an average consumption and standard deviation per drink, then calculates an expected quantity and a safety stock. You can set the safety level to 50%, 80%, 90%, or 95%.
 
-- Volumen: `ml`, `cl`, `l`
-- Masse: `g`, `kg`
-- Stück: `Stk`
+Default profiles:
 
-Die Einheiten von Menge pro Drink und Gebinde müssen zueinander passen, sonst meldet die Validierung einen Fehler.
+| Ice Type | Average per Drink |
+|----------|-------------------|
+| Cubes    | 0.18 kg           |
+| Crushed  | 0.22 kg           |
+| Both     | 0.10 kg each      |
 
-## Preiskalkulation pro Cocktail
+Ice costs are calculated from per-kg prices for cubes and crushed ice and are included in the cost of goods. Ingredients named `Eis`, `Ice`, `Eiswürfel`, or `Crushed Ice` are excluded from normal ingredient costing to avoid double-counting.
 
-Die App berechnet zusätzlich, für welchen Preis ein Cocktail angeboten werden muss:
+## Excel Export
 
-```text
-Kostendeckender Preis pro Cocktail = Gesamtbudget / geplante Cocktails
-```
+The export includes all inputs and calculated values across separate worksheets:
 
-Für Gewinn kann ein Gewinnaufschlag in Prozent angegeben werden:
+| Worksheet | Contents |
+|-----------|----------|
+| **Summary** | Total cost of goods, staff, equipment, side costs, buffer, total budget |
+| **Event Data** | Guest count, duration, cocktail quantity, pricing, notes |
+| **Staff** | Bartender fees and additional roles |
+| **Recipes** | All ingredients, packaging, cost per drink, total costs |
+| **Shopping List** | Aggregated ingredient totals, required packages, consumption costs, rounded purchase costs |
+| **Ice Planning** | Expected ice needs, safety stock, ice costs by type and cocktail |
+| **Equipment** | Glassware, bar tools, optional rental items |
+| **Side Costs** | Logistics and miscellaneous costs |
 
-```text
-Angebotspreis mit Gewinn = kostendeckender Preis * (1 + Gewinnaufschlag / 100)
-```
+The app validates all inputs before exporting. If there are validation errors, no export is generated.
 
-Der erwartete Gewinn wird aus dem Angebotspreis, der geplanten Cocktailmenge und dem Gesamtbudget berechnet.
+## PDF Export
 
-## Eisplanung
+Click **Export PDF** to generate a compact, print-optimized calculation summary. The browser opens its print dialog, where you can save the summary as a PDF.
 
-Eis wird zentral aus der geplanten Cocktailmenge berechnet. Pro Rezept kann ausgewählt werden, ob `Cubes`, `Crushed`, `Beides` oder kein Eis benötigt wird.
+The summary includes:
 
-Die App nutzt Planungsprofile mit Durchschnittsverbrauch und Streuung pro Drink. Aus der Anzahl der geplanten Drinks pro Rezept wird eine erwartete Menge und eine Sicherheitsmenge berechnet. Das Sicherheitsniveau kann auf 50 %, 80 %, 90 % oder 95 % gestellt werden.
+- Total budget, break-even price, offer price with profit, expected profit
+- Event data, buffer, profit margin, ice safety level
+- Cost breakdown: goods, staff, equipment/rental, side costs, buffer
+- Cocktail mix with planned drinks, ice profiles, recipe costs
+- Staff, equipment, and side cost overviews
+- Compact shopping list with ice requirements and rounded purchase quantities
 
-Die hinterlegten Standardprofile sind:
+## Local Storage
 
-- `Cubes`: durchschnittlich 0,18 kg pro Drink
-- `Crushed`: durchschnittlich 0,22 kg pro Drink
-- `Beides`: durchschnittlich 0,10 kg Cubes und 0,10 kg Crushed pro Drink
+Click **Save** to store the current calculation under its name in `localStorage`. Load or delete saved calculations from the sidebar.
 
-Die Eiskosten werden über die kg-Preise für Cubes und Crushed Ice berechnet und in den Wareneinsatz übernommen. Zutaten mit dem Namen `Eis`, `Ice`, `Eiswürfel` oder `Crushed Ice` werden nicht zusätzlich als normale Zutat kalkuliert, damit Eis nicht doppelt in die Kosten eingeht.
+The current draft is also auto-saved locally, so your inputs survive a page reload.
 
-## Excel-Export
+## Project Structure
 
-Der Export enthält alle Eingaben und berechneten Werte:
+| File | Purpose |
+|------|---------|
+| `index.html` | Page structure, CSS/JS/SheetJS imports |
+| `styles.css` | Responsive layout and UI styling |
+| `app.js` | State management, i18n, calculations, validation, storage, Excel & PDF export |
+| `vendor/xlsx.full.min.js` | SheetJS Community Edition (bundled for offline Excel export) |
+| `.gitignore` | Standard ignore rules for HTML/JS projects |
 
-- `Übersicht`: Gesamtwareneinsatz, Personal, Equipment, Nebenkosten, Puffer, Gesamtbudget
-- `Eventdaten`: Gästezahl, Dauer, Cocktailmenge, Preiskalkulation und Notizen
-- `Personal`: Barkeeper-Honorar und zusätzliche Rollen
-- `Rezepte`: alle Zutaten, Gebinde, Kosten pro Drink und Gesamtkosten
-- `Einkaufsliste`: aggregierte Gesamtmengen aller Zutaten, benötigte Gebinde, Verbrauchskosten und aufgerundete Einkaufskosten
-- `Eisplanung`: erwartete Eisbedarfe, Sicherheitsmengen und Eiskosten nach Sorte und Cocktail
-- `Equipment`: Gläser, Barequipment und optionale Mietposten
-- `Nebenkosten`: Logistik und sonstige Kosten
+## Requirements
 
-Vor dem Export prüft die App die Eingaben. Bei Validierungsfehlern wird kein Export erzeugt.
+- A modern web browser (Chrome, Firefox, Safari, Edge)
+- Optional: any static file server (Python, Node, etc.) for local development
 
-## PDF-Export
+## Contributing
 
-Mit **PDF exportieren** erstellt die App eine kompakte, druckoptimierte Zusammenfassung der aktuellen Kalkulation. Der Browser öffnet dafür den Druckdialog, über den die Zusammenfassung als PDF gespeichert werden kann.
-
-Die PDF-Zusammenfassung enthält:
-
-- Gesamtbudget, kostendeckenden Preis pro Cocktail, Angebotspreis mit Gewinn und erwarteten Gewinn
-- Eventdaten, Puffer, Gewinnaufschlag und Eis-Sicherheitsniveau
-- Kostenstruktur mit Wareneinsatz, Personal, Equipment/Miete, Nebenkosten und Puffer
-- Cocktailmix mit geplanten Drinks, Eisprofil und Rezeptkosten
-- Personal-, Equipment- und Nebenkostenübersicht
-- kompakte Einkaufsliste inklusive Eisbedarf und aufgerundeter Einkaufsmengen
-
-## Lokale Speicherung
-
-Mit **Speichern** wird die aktuelle Kalkulation unter ihrem Kalkulationsnamen in `localStorage` abgelegt. Gespeicherte Kalkulationen können über die Auswahl in der linken Seitenleiste geladen oder gelöscht werden.
-
-Zusätzlich wird der aktuelle Entwurf automatisch lokal gespeichert, damit Eingaben beim Neuladen der Seite erhalten bleiben.
-
-## Dateien
-
-- `index.html`: Struktur und Einbindung von CSS, JavaScript und SheetJS
-- `styles.css`: responsives Layout und UI-Styling
-- `app.js`: State-Management, Internationalisierung, Berechnung, Validierung, Speicherung sowie Excel- und PDF-Export
-- `vendor/xlsx.full.min.js`: SheetJS Community Edition für den Excel-Export
-- `.gitignore`: typische Ignorierregeln für HTML/JavaScript-Projekte
+Contributions are welcome. Please open an issue to discuss larger changes before submitting a pull request.
